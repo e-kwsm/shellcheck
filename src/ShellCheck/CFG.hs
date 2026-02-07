@@ -612,7 +612,7 @@ build t = do
             token <- build t
             branches <- mapM (buildBranch end) (hd NE.:| tl)
 
-            let neighbors = zip (NE.toList branches) $ (NE.tail branches ++ [(end, end, undefined, undefined)])
+            let neighbors = zip (NE.toList branches) (NE.tail branches ++ [(end, end, undefined, undefined)])
             let (firstCond, _, _, _) = NE.head branches
 
             linkRange start token
@@ -943,8 +943,8 @@ handleCommand simpleCmdToken vars args literalCmd = do
     -- TODO: Handle assignments in declaring commands
 
     case literalCmd of
-        Just "exit" -> regularExpansion vars (NE.toList args) $ handleExit
-        Just "return" -> regularExpansion vars (NE.toList args) $ handleReturn
+        Just "exit" -> regularExpansion vars (NE.toList args) handleExit
+        Just "return" -> regularExpansion vars (NE.toList args) handleReturn
         Just "unset" -> regularExpansionWithStatus vars args $ handleUnset args
 
         Just "declare" -> handleDeclare args
@@ -1027,7 +1027,7 @@ handleCommand simpleCmdToken vars args literalCmd = do
         -- This is a bit of a kludge: we don't have great support for things like
         -- 'declare -i x=$x' so do one round with declare x=$x, followed by declare -i x
         let (evaluated, assignments, added, removed) = mconcat $ map (toEffects isFunc) args
-        before <- sequentially $ evaluated
+        before <- sequentially evaluated
         assignments <- newNodeRange $ CFApplyEffects assignments
         addedProps <- if null added then newStructuralNode else newNodeRange $ CFApplyEffects added
         removedProps <- if null removed then newStructuralNode else newNodeRange $ CFApplyEffects removed
@@ -1056,7 +1056,7 @@ handleCommand simpleCmdToken vars args literalCmd = do
                 _ | isFunc && not isReadonlyCommand -> Just LocalScope
                 _ -> Nothing
 
-        addedProps = S.fromList $ concat $ [
+        addedProps = S.fromList $ concat [
             [ CFVPArray | array ],
             [ CFVPInteger | integer ],
             [ CFVPExport | export ],
@@ -1065,7 +1065,7 @@ handleCommand simpleCmdToken vars args literalCmd = do
             [ CFVPReadonly | readonly && not func ]
           ]
 
-        removedProps = S.fromList $ concat $ [
+        removedProps = S.fromList $ concat [
             -- Array property can't be unset
             [ CFVPInteger | 'i' `elem` unsetOptions ],
             [ CFVPExport | 'e' `elem` unsetOptions ]
@@ -1091,10 +1091,9 @@ handleCommand simpleCmdToken vars args literalCmd = do
 
                 asLiteral =
                     IdTagged id $ (writer isFunc) name $
-                        CFValueComputed (getId t) [ CFStringLiteral $ drop 1 $ dropWhile (/= '=') $ literal ]
+                        CFValueComputed (getId t) [ CFStringLiteral $ drop 1 $ dropWhile (/= '=') literal ]
                 asUnknown =
-                    IdTagged id $ (writer isFunc) name $
-                        CFValueString
+                    IdTagged id $ (writer isFunc) name CFValueString
 
                 added = [ IdTagged id $ CFSetProps (scope isFunc) name addedProps ]
                 removed = [ IdTagged id $ CFUnsetProps (scope isFunc) name removedProps ]
