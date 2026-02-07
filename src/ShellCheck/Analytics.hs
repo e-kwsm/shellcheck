@@ -5351,15 +5351,13 @@ checkOverwrittenExitCode params t =
         all (\c -> CF.doesPostDominate cfga (getId t) c) testIds
 
     isPrinting t =
-        if hasRedirection t == Just True
-        then
-            -- If the command writes somewhere, that's probably what the user wanted to check
-            False
-        else
-            case getCommandBasename t of
-                Just "echo" -> True
-                Just "printf" -> True
-                _ -> False
+        -- If the command writes somewhere, that's probably what the user wanted to check
+        (hasRedirection t /= Just True)
+            &&
+              (case getCommandBasename t of
+                 Just "echo" -> True
+                 Just "printf" -> True
+                 _ -> False)
 
     hasRedirection :: Token -> Maybe Bool
     hasRedirection simpleCmd = do
