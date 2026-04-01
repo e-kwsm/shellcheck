@@ -2610,7 +2610,7 @@ checkUnusedAssignments params t = execWriter (mapM_ warnFor unused)
                 name ++ " appears unused. Verify use (or export if used externally)."
 
     stripSuffix = takeWhile isVariableChar
-    defaultMap = Map.fromList $ zip internalVariables $ repeat ()
+    defaultMap = Map.fromList $ map (, ()) internalVariables
 
     -- Operators that only test whether a variable is set or empty/unset,
     -- and so don't count as using its value.
