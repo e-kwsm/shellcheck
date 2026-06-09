@@ -1149,7 +1149,7 @@ handleCommand simpleCmdToken vars args literalCmd = do
             return (getId arg, name)
 
         getFromFallback =
-            listToMaybe $ mapMaybe getIfVar $ reverse args
+            listToMaybe $ reverse (mapMaybe getIfVar args)
         getIfVar c = do
             name <- getLiteralString c
             guard $ isVariableName name
