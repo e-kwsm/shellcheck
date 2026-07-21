@@ -89,6 +89,8 @@ data Parameters = Parameters {
     hasInheritErrexit  :: Bool,
     -- Whether this script has 'set -e' or 'set -o errexit' anywhere.
     hasErrexit         :: Bool,
+    -- Whether this script has 'set -C' or 'set -o noclobber' anywhere.
+    hasNoclobber       :: Bool,
     -- Whether this script has 'set -f' or 'set -o noglob' anywhere.
     hasNoglob          :: Bool,
     -- Whether this script has 'set -o pipefail' anywhere.
@@ -224,6 +226,7 @@ makeParameters spec = params
         shellType = fromMaybe (determineShell (asFallbackShell spec) root) $ asShellType spec,
         hasAllexport = containsAllexport root,
         hasErrexit = containsErrexit root,
+        hasNoclobber = containsNoclobber root,
         hasNoglob = containsNoglob root,
         hasLastpipe =
             case shellType params of
@@ -294,6 +297,7 @@ containsNoglob = isOptionSet "noglob" (Just 'f')
 containsPipefail = isOptionSet "pipefail" Nothing
 containsLastpipe = isOptionSet "lastpipe" Nothing
 containsExecfail = isOptionSet "execfail" Nothing
+containsNoclobber = isOptionSet' "noclobber" 'C'
 containsInheritErrexit = isOptionSet "inherit_errexit" Nothing
 containsPosix = isOptionSet "posix" Nothing
 
