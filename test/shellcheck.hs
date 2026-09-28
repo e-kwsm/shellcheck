@@ -17,6 +17,7 @@ import qualified ShellCheck.Fixer
 import qualified ShellCheck.Formatter.Diff
 import qualified ShellCheck.Parser
 
+main :: IO ()
 main = do
     putStrLn "Running ShellCheck tests..."
     failures <- filter (not . snd) <$> mapM sequenceA tests

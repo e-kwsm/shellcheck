@@ -137,6 +137,7 @@ getFlagsUntil stopCondition (T_SimpleCommand _ _ (_:args)) =
     in
         concatMap flag flagArgs ++ map (\(t, _) -> (t, "")) rest
   where
+    flag :: (Token, String) -> [(Token, String)]
     flag (x, '-':'-':arg) = [ (x, takeWhile (/= '=') arg) ]
     flag (x, '-':args) = map (\v -> (x, [v])) args
     flag (x, _) = [ (x, "") ]
@@ -247,6 +248,7 @@ getOpts (gnu, arbitraryLongOpts) string longopts args = process args
                         return $ ([c], (token, token)):more
             [] -> process args
 
+    listToArgs :: [Token] -> [(String, (Token, Token))]
     listToArgs = map (\x -> ("", (x, x)))
 
 
@@ -543,6 +545,7 @@ getCommandNameAndToken direct t = fromMaybe (Nothing, t) $ do
         actual <- getEffectiveCommandToken s cmd rest
         return (getLiteralString actual, actual)
   where
+    getEffectiveCommandToken :: String -> Token -> [Token] -> Maybe Token
     getEffectiveCommandToken str cmd args =
         let
             firstArg = do
@@ -678,6 +681,7 @@ wordToPseudoGlob' exact word =
                 return $ this ++ tail
             _ -> concat <$> (mapM f $ getWordParts word)
 
+    f :: Token -> Maybe [PseudoGlob]
     f x = case x of
         T_Literal _ s      -> return $ map PGChar s
         T_SingleQuoted _ s -> return $ map PGChar s
@@ -837,10 +841,12 @@ getBracedReference s = fromMaybe s $
     noPrefix = dropPrefix s
     dropPrefix (c:rest) | c `elem` "!#" = rest
     dropPrefix cs = cs
+    takeName :: String -> Maybe String
     takeName s = do
         let name = takeWhile isVariableChar s
         guard . not $ null name
         return name
+    getSpecial :: String -> Maybe String
     getSpecial (c:_) | isSpecialVariableChar c = return [c]
     getSpecial _ = fail "empty or not special"
 
@@ -862,6 +868,7 @@ getBracedModifier s = headOrDefault "" $ do
     a <- dropModifier s
     dropPrefix var a
   where
+    dropPrefix :: String -> String -> [String]
     dropPrefix [] t        = return t
     dropPrefix (a:b) (c:d) | a == c = dropPrefix b d
     dropPrefix _ _         = []

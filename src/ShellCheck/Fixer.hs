@@ -47,7 +47,9 @@ class Ranged a where
     setRange :: (Position, Position) -> a -> a
 
 -- Tests auto-verify that overlap commutes
+assertOverlap :: Ranged a => a -> a -> Bool
 assertOverlap x y = overlap x y && overlap y x
+assertNoOverlap :: Ranged a => a -> a -> Bool
 assertNoOverlap x y = not (overlap x y) && not (overlap y x)
 
 prop_overlap_contiguous = assertNoOverlap
@@ -123,10 +125,12 @@ removeTabStops range ls =
         endPosition = (end range) { posColumn = endColumn } in
     setRange (startPosition, endPosition) range
   where
+    realignColumn :: (Integral l, Integral c) => (x -> l) -> (x -> c) -> x -> c
     realignColumn lineNo colNo c =
       if lineNo c > 0 && lineNo c <= fromIntegral (length ls)
       then real (ls ! fromIntegral (lineNo c)) 0 0 (colNo c)
       else colNo c
+    real :: Integral n => String -> n -> n -> n -> n
     real _ r v target | target <= v = r
     -- hit this case at the end of line, and if we don't hit the target
     -- return real + (target - v)
@@ -199,6 +203,7 @@ prop_doReplace3 = doReplace 1 2 "1234" "A" == "A234"
 prop_doReplace4 = doReplace 3 3 "1234" "A" == "12A34"
 prop_doReplace5 = doReplace 4 4 "1234" "A" == "123A4"
 prop_doReplace6 = doReplace 5 5 "1234" "A" == "1234A"
+doReplace :: Integral n => n -> n -> [a] -> [a] -> [a]
 doReplace start end o r =
     let si = fromIntegral (start-1)
         ei = fromIntegral (end-1)
@@ -243,6 +248,7 @@ applyReplacement2 rep string = do
 
     return $ doReplace newStart newEnd string replacer
   where
+    tmap :: (a -> b) -> (a, a) -> (b, b)
     tmap f (a,b) = (f a, f b)
 
 -- Apply a list of Replacements in the correct order
@@ -274,6 +280,7 @@ newPSTree = PSLeaf
 getPrefixSum :: (Ord n, Num n) => n -> PSTree n -> n
 getPrefixSum = f 0
   where
+    f :: (Ord n, Num n) => n -> n -> PSTree n -> n
     f sum _ PSLeaf = sum
     f sum target (PSBranch pivot left right cumulative) =
         case target `compare` pivot of

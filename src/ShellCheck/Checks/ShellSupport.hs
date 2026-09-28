@@ -37,6 +37,7 @@ import Data.List
 import Data.Maybe
 import qualified Data.Map as Map
 import qualified Data.Set as Set
+import Text.Regex.TDFA.Common (Regex)
 import Test.QuickCheck.All (forAllProperties)
 import Test.QuickCheck.Test (quickCheckWithResult, stdArgs, maxSuccess)
 
@@ -48,6 +49,7 @@ getChecker params list = Checker {
     }
   where
     shell = shellType params
+    include :: ForShell -> Maybe (Token -> Analysis)
     include (ForShell list a) = do
         guard $ shell `elem` list
         return a
@@ -79,6 +81,7 @@ prop_checkForDecimals2 = verify checkForDecimals "foo[1.2]=bar"
 prop_checkForDecimals3 = verifyNot checkForDecimals "declare -A foo; foo[1.2]=bar"
 checkForDecimals = ForShell [Sh, Dash, BusyboxSh, Bash] f
   where
+    f :: Token -> Analysis
     f t@(TA_Expansion id _) = sequence_ $ do
         first:rest <- getLiteralString t
         guard $ isDigit first && '.' `elem` rest
@@ -250,17 +253,20 @@ checkBashisms = ForShell [Sh, Dash, BusyboxSh] $ \t -> do
     params <- ask
     kludge params t
  where
+  kludge :: Parameters -> Token -> Analysis
   -- This code was copy-pasted from Analytics where params was a variable
   kludge params = bashism
    where
     isBusyboxSh = shellType params == BusyboxSh
     isDash = shellType params == Dash || isBusyboxSh
+    warnMsg :: Id -> Code -> String -> Analysis
     warnMsg id code s =
         if isDash
         then err  id code $ "In dash, " ++ s ++ " not supported."
         else warn id code $ "In POSIX sh, " ++ s ++ " undefined."
     asStr = getLiteralString
 
+    bashism :: Token -> Analysis
     bashism (T_ProcSub id _ _) = unless isBusyboxSh $ warnMsg id 3001 "process substitution is"
     bashism (T_Extglob id _ _) = warnMsg id 3002 "extglob is"
     bashism (T_DollarDoubleQuoted id _) = warnMsg id 3004 "$\"..\" is"
@@ -314,6 +320,7 @@ checkBashisms = ForShell [Sh, Dash, BusyboxSh] $ \t -> do
       where
         str = concat $ oversimplify token
         var = getBracedReference str
+        check :: (Regex, Code, String) -> Analysis
         check (regex, code, feature) =
             when (isJust $ matchRegex regex str) $ warnMsg id code feature
 
@@ -370,6 +377,7 @@ checkBashisms = ForShell [Sh, Dash, BusyboxSh] $ \t -> do
                 Nothing -> []
 
         -- Check a flag-option pair (such as -o errexit)
+        checkOptions :: [(Id, String)] -> Analysis
         checkOptions (flag@(fid,flag') : opt@(oid,opt') : rest)
             | flag' `matches` oFlagRegex = do
                 when (opt' `notElem` longOptions) $
@@ -381,6 +389,7 @@ checkBashisms = ForShell [Sh, Dash, BusyboxSh] $ \t -> do
 
         -- Check that each option in a sequence of flags
         -- (such as -aveo) is valid
+        checkFlags :: [(Id, String)] -> Analysis
         checkFlags (flag@(fid, flag'):rest)
             | startsOption flag' = do
                 unless (flag' `matches` validFlagsRegex) $
@@ -427,6 +436,7 @@ checkBashisms = ForShell [Sh, Dash, BusyboxSh] $ \t -> do
                 warnMsg id 3046 "'source' in place of '.' is"
             when (name == "trap") $
                 let
+                    check :: Token -> Analysis
                     check token = sequence_ $ do
                         str <- getLiteralString token
                         let upper = map toUpper str
@@ -528,12 +538,14 @@ checkBashisms = ForShell [Sh, Dash, BusyboxSh] $ \t -> do
                 Assignment (_, _, name, _) -> name == var
                 _ -> False
 
+    checkTestOp :: Map.Map String (Code, [Shell], String -> String) -> String -> Id -> Analysis
     checkTestOp table op id = sequence_ $ do
         (code, shells, msg) <- Map.lookup op table
         guard . not $ shellType params `elem` shells
         return $ warnMsg id code (msg op)
 
 
+buildTestFlagMap :: (Ord k, Foldable t) => t ([k], a) -> Map.Map k a
 buildTestFlagMap list = Map.fromList $ concatMap (\(x,y) -> map (\c -> (c,y)) x) list
 bashismBinaryTestFlags = buildTestFlagMap [
     -- ([list of applicable flags],
@@ -578,6 +590,7 @@ prop_checkEchoSed2 = verify checkEchoSed "rm $(echo $cow | sed -e 's,foo,bar,')"
 prop_checkEchoSed2b = verify checkEchoSed "rm $(sed -e 's,foo,bar,' <<< $cow)"
 checkEchoSed = ForShell [Bash, Ksh] f
   where
+    f :: Token -> Analysis
     f (T_Redirecting id lefts r) =
         when (any redirectHereString lefts) $
             checkSed id rcmd
@@ -597,6 +610,7 @@ checkEchoSed = ForShell [Bash, Ksh] f
 
     f _ = return ()
 
+    checkSed :: Id -> [String] -> Analysis
     checkSed id ["sed", v]       = checkIn id v
     checkSed id ["sed", "-e", v] = checkIn id v
     checkSed _ _                 = return ()
@@ -607,6 +621,7 @@ checkEchoSed = ForShell [Bash, Ksh] f
         [h:_,rest] <- matchRegex sedRe s
         let delimiters = filter (== h) rest
         guard $ length delimiters == 2
+    checkIn :: Id -> String -> Analysis
     checkIn id s =
         when (isSimpleSed s) $
             style id 2001 "See if you can use ${variable//search/replace} instead."
@@ -618,8 +633,10 @@ prop_checkBraceExpansionVars3 = verify checkBraceExpansionVars "eval echo DSC{00
 prop_checkBraceExpansionVars4 = verify checkBraceExpansionVars "echo {$i..100}"
 checkBraceExpansionVars = ForShell [Bash] f
   where
+    f :: Token -> Analysis
     f t@(T_BraceExpansion id list) = mapM_ check list
       where
+        check :: Token -> Analysis
         check element =
             when (any (`isInfixOf` toString element) ["$..", "..$"]) $ do
                 c <- isEvaled element
@@ -628,6 +645,7 @@ checkBraceExpansionVars = ForShell [Bash] f
                     else warn id 2051 "Bash doesn't support variables in brace range expansions."
     f _ = return ()
 
+    literalExt :: Token -> Identity String
     literalExt t =
         case t of
             T_DollarBraced {} -> return "$"
@@ -635,6 +653,7 @@ checkBraceExpansionVars = ForShell [Bash] f
             T_DollarArithmetic {} -> return "$"
             _ -> return "-"
     toString t = runIdentity $ getLiteralStringExt literalExt t
+    isEvaled :: MonadReader Parameters m => Token -> m Bool
     isEvaled t = do
         cmd <- getClosestCommandM t
         return $ maybe False (`isUnqualifiedCommand` "eval") cmd
@@ -648,6 +667,7 @@ prop_checkMultiDimensionalArrays5 = verify checkMultiDimensionalArrays "echo ${f
 prop_checkMultiDimensionalArrays6 = verifyNot checkMultiDimensionalArrays "echo ${foo[bar]}"
 checkMultiDimensionalArrays = ForShell [Bash] f
   where
+    f :: Token -> Analysis
     f token =
         case token of
             T_Assignment _ _ name (first:second:_) _ -> about second
@@ -655,6 +675,7 @@ checkMultiDimensionalArrays = ForShell [Bash] f
             T_DollarBraced _ _ l ->
                 when (isMultiDim l) $ about token
             _ -> return ()
+    about :: Token -> Analysis
     about t = warn (getId t) 2180 "Bash does not support multidimensional arrays. Use 1D or associative arrays."
 
     re = mkRegex "^\\[.*\\]\\[.*\\]"  -- Fixme, this matches ${foo:- [][]} and such as well
@@ -672,10 +693,12 @@ prop_checkPS17 = verifyNot checkPS1Assignments "PS1='e033x1B'"
 prop_checkPS18 = verifyNot checkPS1Assignments "PS1='\\[\\e\\]'"
 checkPS1Assignments = ForShell [Bash] f
   where
+    f :: Token -> Analysis
     f token = case token of
         (T_Assignment _ _ "PS1" _ word) -> warnFor word
         _ -> return ()
 
+    warnFor :: Token -> Analysis
     warnFor word =
         let contents = concat $ oversimplify word in
             when (containsUnescaped contents) $
@@ -691,6 +714,7 @@ prop_checkMultipleBangs1 = verify checkMultipleBangs "! ! true"
 prop_checkMultipleBangs2 = verifyNot checkMultipleBangs "! true"
 checkMultipleBangs = ForShell [Dash, BusyboxSh, Sh] f
   where
+    f :: Token -> Analysis
     f token = case token of
         T_Banged id (T_Banged _ _) ->
             err id 2325 "Multiple ! in front of pipelines are a bash/ksh extension. Use only 0 or 1."
@@ -702,10 +726,12 @@ prop_checkBangAfterPipe2 = verifyNot checkBangAfterPipe "true | ( ! true )"
 prop_checkBangAfterPipe3 = verifyNot checkBangAfterPipe "! ! true | true"
 checkBangAfterPipe = ForShell [Dash, BusyboxSh, Sh, Bash] f
   where
+    f :: Token -> Analysis
     f token = case token of
         T_Pipeline _ _ cmds -> mapM_ check cmds
         _ -> return ()
 
+    check :: Token -> Analysis
     check token = case token of
         T_Banged id _ ->
             err id 2326 "! is not allowed in the middle of pipelines. Use command group as in cmd | { ! cmd; } if necessary."
@@ -719,6 +745,7 @@ prop_checkNegatedUnaryOps4 = verifyNot checkNegatedUnaryOps "! [ -o braceexpand 
 prop_checkNegatedUnaryOps5 = verify checkNegatedUnaryOps "[ ! -a file ]"
 checkNegatedUnaryOps = ForShell [Bash] f
   where
+    f :: Token -> Analysis
     f token = case token of
         TC_Unary id SingleBracket "!" (TC_Unary _ _ op _) | op `elem` ["-a", "-o"] ->
             err id 2332 $ msg op
