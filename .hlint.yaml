@@ -17,7 +17,7 @@
 - ignore: {name: "Redundant <$>"} # 1 hint
 - ignore: {name: "Redundant bracket"} # 72 hints
 - ignore: {name: "Redundant if"} # 1 hint
-- ignore: {name: "Redundant map"} # 2 hints
+- ignore: {name: "Redundant map"} # 1 hint
 - ignore: {name: "Replace case with maybe"} # 1 hint
 - ignore: {name: "Use !!"} # 1 hint
 - ignore: {name: "Use $>"} # 1 hint
@@ -26,12 +26,12 @@
 - ignore: {name: "Use <$>"} # 11 hints
 - ignore: {name: "Use bimap"} # 2 hints
 - ignore: {name: "Use camelCase"} # 123 hints
-- suggest: {name: "Use elem"} # 2 hints
+- ignore: {name: "Use elem"} # 1 hint
 - ignore: {name: "Use first"} # 2 hints
 - ignore: {name: "Use fmap"} # 1 hint
 - ignore: {name: "Use for_"} # 4 hints
 - ignore: {name: "Use fromRight"} # 4 hints
-- ignore: {name: "Use isNothing"} # 1 hint
+- suggest: {name: "Use isNothing"} # 1 hint
 - ignore: {name: "Use lambda-case"} # 3 hints
 - ignore: {name: "Use list comprehension"} # 3 hints
 - ignore: {name: "Use map with tuple-section"} # 1 hint
