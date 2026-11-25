@@ -299,7 +299,7 @@ containsPosix = isOptionSet "posix" Nothing
 
 
 -- Make sure all shells in supportedShellDialects resolve with shellForExecutable
-prop_supportedShellsResolve = isJust $ sequence $ map shellForExecutable supportedShellDialects
+prop_supportedShellsResolve = isJust $ mapM shellForExecutable supportedShellDialects
 
 prop_determineShell0 = determineShellTest "#!/bin/sh" == Sh
 prop_determineShell1 = determineShellTest "#!/usr/bin/env ksh" == Ksh
