@@ -447,7 +447,7 @@ checkGrepSendsPipefailImpl cmd = do
         opts <- map fst <$> parseGrepOpts (arguments cmd)
         let isQuiet = any (`elem` quietFlags) opts
         let isEarlyExit = isQuiet || any (`elem` earlyExitFlags) opts
-        guard $ isEarlyExit
+        guard isEarlyExit
         _simpleCmd:grepRedirectingCmd:parentNodes <- Just $ NE.toList astPath
         T_Pipeline _ _ (_first:redirectingCmds) <- listToMaybe parentNodes
         guard $ any (\node -> getId node == getId grepRedirectingCmd) redirectingCmds
