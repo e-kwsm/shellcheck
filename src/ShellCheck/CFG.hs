@@ -190,7 +190,7 @@ data CFGResult = CFGResult {
 buildGraph :: CFGParameters -> Token -> CFGResult
 buildGraph params root =
     let
-        (nextNode, base) = execRWS (buildRoot root) (newCFContext params) 0
+        (_nextNode, base) = execRWS (buildRoot root) (newCFContext params) 0
         (nodes, edges, mapping, association) =
 --            renumberTopologically $
                 removeUnnecessaryStructuralNodes

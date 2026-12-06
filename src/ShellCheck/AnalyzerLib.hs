@@ -856,7 +856,7 @@ getReferencedVariables parents t =
                 getVariablesFromLiteralToken word
         else []
 
-    literalizer t = case t of
+    _literalizer t = case t of
         T_Glob _ s -> return s    -- Also when parsed as globs
         _          -> []
 
@@ -914,7 +914,7 @@ whenShell l c = do
 filterByAnnotation asSpec params =
     filter (not . shouldIgnore)
   where
-    token = asScript asSpec
+    _token = asScript asSpec
     shouldIgnore note =
         any (shouldIgnoreFor (getCode note)) $
             getPath parents (T_Bang $ tcId note)

@@ -251,7 +251,7 @@ addPendingHereDoc id d q str = do
 
 popPendingHereDocs = do
     state <- getState
-    let pending = pendingHereDocs state
+    let _pending = pendingHereDocs state
     putState $ state {
         pendingHereDocs = []
     }
