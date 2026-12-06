@@ -18,6 +18,7 @@
 - ignore: {name: "Redundant $"} # 45 hints
 - ignore: {name: "Redundant <$>"} # 1 hint
 - ignore: {name: "Redundant bracket"} # 69 hints
+- ignore: {name: "Redundant if"} # 1 hint
 - ignore: {name: "Redundant map"} # 1 hint
 - ignore: {name: "Replace case with maybe"} # 1 hint
 - ignore: {name: "Use !!"} # 1 hint
